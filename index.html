@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мировое время</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #f5f4f0;
+      min-height: 100vh;
+      font-family: 'DM Mono', monospace;
+      padding: 2rem 1.5rem 3rem;
+      color: #1a1a18;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body { background: #181816; color: #e8e6df; }
+      .clock-card { background: #232320; border-color: rgba(255,255,255,0.08); }
+      .clock-card:hover { border-color: rgba(255,255,255,0.15); }
+      .city-name { color: #e8e6df; }
+      .time-display { color: #9e9c93; }
+      .time-seconds { color: #5e5c54; }
+      .date-display { color: #5e5c54; }
+      .subheader { color: #5e5c54; }
+      .header { color: #e8e6df; }
+    }
+
+    .page-header {
+      max-width: 900px;
+      margin: 0 auto 1.5rem;
+    }
+
+    .header {
+      font-family: 'Instrument Serif', serif;
+      font-size: 22px;
+      font-weight: 400;
+      margin-bottom: 4px;
+    }
+
+    .subheader {
+      font-size: 11px;
+      color: #888780;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .clock-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 10px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .clock-card {
+      background: #ffffff;
+      border: 0.5px solid rgba(0,0,0,0.1);
+      border-radius: 12px;
+      padding: 1rem 1rem 0.9rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .clock-card:hover { border-color: rgba(0,0,0,0.18); }
+
+    .clock-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent, #ccc);
+    }
+
+    .card-day   { --accent: #1D9E75; }
+    .card-eve   { --accent: #378ADD; }
+    .card-night { --accent: #534AB7; }
+    .card-dawn  { --accent: #EF9F27; }
+
+    .city-name {
+      font-family: 'Instrument Serif', serif;
+      font-size: 17px;
+      font-weight: 400;
+      color: #1a1a18;
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .time-display {
+      font-family: 'DM Mono', monospace;
+      font-size: 24px;
+      font-weight: 400;
+      color: #888780;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .time-seconds { font-size: 15px; color: #b4b2a9; }
+
+    .date-display {
+      font-size: 11px;
+      color: #b4b2a9;
+      margin-bottom: 8px;
+    }
+
+    .period-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--accent, #ccc) 15%, transparent);
+      color: var(--accent, #888);
+    }
+
+    .dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent, #ccc);
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-header">
+  <p class="header">Мировое время</p>
+  <p class="subheader" id="utc-line">UTC — загрузка...</p>
+</div>
+
+<div class="clock-grid" id="grid"></div>
+
+<script>
+const cities = [
+  { name: "Москва",         tz: "Europe/Moscow"    },
+  { name: "Ростов-на-Дону", tz: "Europe/Moscow"    },
+  { name: "Хошимин",        tz: "Asia/Ho_Chi_Minh" },
+  { name: "Манила",         tz: "Asia/Manila"      },
+  { name: "Гургаон",        tz: "Asia/Kolkata"     },
+  { name: "Кипр",           tz: "Asia/Nicosia"     },
+  { name: "Новосибирск",    tz: "Asia/Novosibirsk" },
+  { name: "Армения",        tz: "Asia/Yerevan"     },
+  { name: "Дубай",          tz: "Asia/Dubai"       },
+  { name: "Тбилиси",        tz: "Asia/Tbilisi"     },
+];
+
+function getPeriod(h) {
+  if (h >= 6  && h < 12) return { label: "Утро",    cls: "card-day"   };
+  if (h >= 12 && h < 18) return { label: "День",    cls: "card-day"   };
+  if (h >= 18 && h < 22) return { label: "Вечер",   cls: "card-eve"   };
+  if (h >= 22 || h < 5)  return { label: "Ночь",    cls: "card-night" };
+  return                         { label: "Рассвет", cls: "card-dawn"  };
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+const grid = document.getElementById('grid');
+const cards = [];
+
+cities.forEach((c, i) => {
+  const div = document.createElement('div');
+  div.className = 'clock-card';
+  div.innerHTML = `
+    <div class="city-name">${c.name}</div>
+    <div class="time-display" id="t${i}">--<span class="time-seconds">:--</span></div>
+    <div class="date-display" id="d${i}">--</div>
+    <span class="period-tag" id="p${i}"><span class="dot"></span><span id="pl${i}">...</span></span>
+  `;
+  grid.appendChild(div);
+  cards.push(div);
+});
+
+const dateOpts = { weekday: 'short', month: 'short', day: 'numeric' };
+
+function tick() {
+  const now = new Date();
+  const utcH = pad(now.getUTCHours());
+  const utcM = pad(now.getUTCMinutes());
+  document.getElementById('utc-line').textContent =
+    `UTC ${utcH}:${utcM} — ${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+  cities.forEach((c, i) => {
+    const local = new Date(now.toLocaleString('en-US', { timeZone: c.tz }));
+    const h = local.getHours(), m = local.getMinutes(), s = local.getSeconds();
+    const period = getPeriod(h);
+    document.getElementById(`t${i}`).innerHTML =
+      `${pad(h)}:${pad(m)}<span class="time-seconds">:${pad(s)}</span>`;
+    document.getElementById(`d${i}`).textContent =
+      local.toLocaleDateString('ru-RU', dateOpts);
+    document.getElementById(`pl${i}`).textContent = period.label;
+    cards[i].className = 'clock-card ' + period.cls;
+  });
+}
+
+tick();
+setInterval(tick, 1000);
+</script>
+
+</body>
+</html>
